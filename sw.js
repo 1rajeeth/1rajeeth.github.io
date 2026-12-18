@@ -1,5 +1,5 @@
-const key='everyday-os-1',assets=['./','./sun192.png','./sun512.png','./manifest.webmanifest']
-self.addEventListener('install',e=>e.waitUntil(caches.open(key).then(c=>c.addAll(assets)).then(()=>self.skipWaiting())))
+const key='everyday-os-2',assets=['./','./sun192.png','./sun512.png','./manifest.webmanifest']
+self.addEventListener('install',e=>e.waitUntil(caches.open(key).then(c=>c.addAll(assets.map(path=>new Request(new URL(path,location.origin),{cache:"reload"})))).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(a=>Promise.all(a.filter(k=>k.startsWith('everyday-os-')&&k!==key).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
 self.addEventListener('fetch',e=>{
  const url=new URL(e.request.url)

@@ -1,0 +1,1 @@
+{"name":"Everyday OS","short_name":"Everyday","display":"standalone","start_url":"./","scope":"./","background_color":"#101521","theme_color":"#215eed","icons":[{"src":"sun192.png","type":"image/png","sizes":"192x192"},{"src":"sun512.png","type":"image/png","sizes":"512x512"}]}

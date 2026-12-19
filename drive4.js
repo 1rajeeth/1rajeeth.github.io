@@ -1,7 +1,7 @@
 modules4.drive4=function(root){
 root.innerHTML='<div class="road4"><canvas width="960" height="510"></canvas><canvas width="960" height="510"></canvas></div><output></output><div class="pads4">'+['◀','▶','Brake','Gas','− Gear','+ Gear','Rain','Night','Lights','Sound','Reset','Expand'].map((s,i)=>'<button class="tool" data-i="'+i+'">'+s+'</button>').join('')+'</div><small>Hold arrows or pedals. Shift with Q / E. Automatic clutch, manual gears. Stay on the tarmac. Tap the road to pause.</small>'
 let [base,hud]=root.querySelectorAll('canvas'),g=hud.getContext('2d'),gl=base.getContext('webgl',{alpha:false,antialias:false}),running=true,raf,keys={},speed=0,km=0,gear=1,steer=0,x=0,wet=false,night=true,lamps=true,last=0,o,vol,manualPause=false
-if(!gl){root.innerHTML='WebGL unavailable. Enable hardware acceleration or use Night Run in the Garage.';return}
+let loc,painter;try{if(!gl)throw Error("canvas");
 let program=gl.createProgram()
 function shader(k,src){let sh=gl.createShader(k);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));gl.attachShader(program,sh)}
 shader(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}')
@@ -30,10 +30,24 @@ road*=.22+.78*day+.8*beam;
 if(a>4.1&&a<4.38&&mod(z+dist,10.)<.6)road=vec3(1.,.44,.17);
 col=mix(road,col,smoothstep(23.,165.,z));
 }
-gl_FragColor=vec4(col,1.);` .replace('float path','float roadpath').replaceAll('=path','=roadpath').replaceAll('-path','-roadpath'))
+gl_FragColor=vec4(col,1.);
+}` .replace('float path','float roadpath').replaceAll('=path','=roadpath').replaceAll('-path','-roadpath'))
 gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('WebGL');gl.useProgram(program)
 let buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);let p=gl.getAttribLocation(program,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0)
-let loc=['dist','offset','light','day'].map(k=>gl.getUniformLocation(program,k))
+loc=['dist','offset','light','day'].map(k=>gl.getUniformLocation(program,k))
+}catch{
+let alt=document.createElement('canvas');alt.width=960;alt.height=510;base.replaceWith(alt);painter=alt.getContext('2d')
+}
+function cpu4(){
+let a=painter,grad=a.createLinearGradient(0,0,0,220);grad.addColorStop(0,night?'#0c1236':'#6ebafb');grad.addColorStop(1,night?'#984b79':'#ffc992');a.fillStyle=grad;a.fillRect(0,0,960,225)
+a.fillStyle='#fff4bc';a.beginPath();a.arc(720,76,25,0,7);a.fill()
+for(let j=0;j<2;j++)for(let i=0;i<960;i+=3){let y=135+40*j+22*Math.sin(i*.009+km*.002)+14*Math.cos(i*.025+j)+4*Math.sin(i*.14);a.fillStyle=j?(night?'#141b32':'#215050'):(night?'#322c55':'#7393af');a.fillRect(i,y,3,510-y)}
+let curve=z=>10*Math.sin(.018*z)+6*Math.sin(.032*z)
+for(let y=1;y<145;y++){let z=686/y,s=490/z,u=480+s*(curve(km+z)-curve(km)-z*(.18*Math.cos(.018*km)+.192*Math.cos(.032*km))-x),w=s*3.55
+a.fillStyle=night?(lamps&&z<44?'#555673':'#242537'):'#636477';a.fillRect(u-w,220+y,w*2,1)
+a.fillStyle=(km+z)%6<3?'#ff8864':'#fff';for(let j of [-1,1])a.fillRect(u+j*w,220+y,Math.max(1,s*.21),1)
+if((km+z)%6<3){a.fillStyle='#ffc74f';a.fillRect(u,220+y,s*.11,1)}}
+}
 function clear(){keys={};if(vol)vol.gain.value=0}
 function cmd(i){if(i===4)gear=Math.max(1,gear-1);if(i===5)gear=Math.min(6,gear+1);if(i===6)wet=!wet;if(i===7)night=!night;if(i===8)lamps=!lamps
 if(i===9){if(o){o.stop();o=null;vol=null}else{let a=acOS();o=a.createOscillator();o.type='triangle';vol=a.createGain();vol.gain.value=.025;o.connect(vol).connect(a.destination);o.start()}}
@@ -51,7 +65,7 @@ steer+=((+!!keys[1]- +!!keys[0])-steer)*dt*6
 speed=Math.max(0,speed+dt*((keys[3]&&speed<limit?7/Math.sqrt(gear):0)-(keys[2]?wet?6:10:0)-.45-speed*.019-(off?5:0)-(speed>limit?4:0)))
 x=Math.max(-5,Math.min(5,x+dt*speed*(steer*.36+speed*(.00324*Math.sin(km*.018)+.006144*Math.sin(km*.032))*.45)));km+=dt*speed
 if(o){o.frequency.value=rpm/30;vol.gain.value=manualPause?0:.025}
-;[km,x,+lamps,+!night].forEach((v,i)=>gl.uniform1f(loc[i],v));gl.drawArrays(gl.TRIANGLES,0,3)
+if(painter)cpu4();else{[km,x,+lamps,+!night].forEach((v,i)=>gl.uniform1f(loc[i],v));gl.drawArrays(gl.TRIANGLES,0,3)}
 g.clearRect(0,0,960,510)
 if(wet){g.lineWidth=1.5;g.strokeStyle='#c8e9ff99';for(let i=0;i<130;i++){let u=i*73%960,v=(t*.67+i*47)%390;g.beginPath();g.moveTo(u,v);g.lineTo(u-4,v+18);g.stroke()}}
 g.fillStyle='#10121c';g.beginPath();g.moveTo(0,350);g.quadraticCurveTo(480,310,960,350);g.lineTo(960,510);g.lineTo(0,510);g.fill()
@@ -61,5 +75,5 @@ g.font='bold 33px system-ui';g.fillStyle='white';g.fillText('G'+gear,755,430)
 root.querySelector('output').textContent=(manualPause?'Paused':off?'Shoulder':'Pass')+' · '+(km/1000).toFixed(2)+' km · '+(lamps?'Lights on':'Lights off')+' · '+(wet?'Wet':'Dry')
 raf=requestAnimationFrame(frame)}
 raf=requestAnimationFrame(frame)
-return ()=>{running=false;cancelAnimationFrame(raf);o?.stop();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clear);gl.getExtension('WEBGL_lose_context')?.loseContext()}
+return ()=>{running=false;cancelAnimationFrame(raf);o?.stop();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clear);gl?.getExtension('WEBGL_lose_context')?.loseContext()}
 }
